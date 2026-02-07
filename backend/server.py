@@ -1,0 +1,57 @@
+"""FastAPI server that exposes the LangGraph agent over HTTP."""
+
+import os
+from pathlib import Path
+from typing import Dict, List, Optional
+
+from dotenv import load_dotenv
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from pydantic import BaseModel
+
+# Load .env from project root
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+from agent import agent  # noqa: E402  (must import after env is loaded)
+
+app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class ChatRequest(BaseModel):
+    message: str
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    tool_calls: Optional[List[Dict]] = None
+
+
+@app.post("/chat", response_model=ChatResponse)
+async def chat(req: ChatRequest):
+    result = agent.invoke({"messages": [HumanMessage(content=req.message)]})
+
+    # Walk through messages to find tool usage and final reply
+    tool_calls_log = []
+    final_reply = ""
+
+    for msg in result["messages"]:
+        if isinstance(msg, AIMessage) and msg.tool_calls:
+            for tc in msg.tool_calls:
+                tool_calls_log.append({"tool": tc["name"], "args": tc["args"]})
+        if isinstance(msg, ToolMessage):
+            tool_calls_log[-1]["result"] = msg.content
+        if isinstance(msg, AIMessage) and not msg.tool_calls:
+            final_reply = msg.content
+
+    return ChatResponse(
+        reply=final_reply,
+        tool_calls=tool_calls_log if tool_calls_log else None,
+    )
