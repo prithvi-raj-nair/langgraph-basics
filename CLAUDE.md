@@ -16,12 +16,14 @@ This is a LangGraph basics project — a learning/experimentation repo for build
 ├── backend/
 │   ├── requirements.txt  ← Python dependencies
 │   ├── agent.py          ← LangGraph StateGraph agent with tools
-│   ├── server.py         ← FastAPI /chat endpoint (returns trace data)
+│   ├── server.py         ← FastAPI /chat and /graph endpoints
 │   └── tracer.py         ← TraceCollector callback handler for observability
 ├── frontend/
 │   ├── package.json
 │   ├── vite.config.js
-│   └── src/              ← React chat UI with trace panel
+│   └── src/
+│       ├── App.jsx       ← Chat UI with trace panel (route: /)
+│       └── AgentGraph.jsx ← Graph visualization page (route: /agent_graph)
 └── docs/
     ├── observability.md  ← How LangChain callbacks work
     └── obs-plan.md       ← Implementation plan for observability feature
@@ -56,3 +58,9 @@ The app has a built-in execution trace system using LangChain's `BaseCallbackHan
 - **`backend/server.py`** — Creates a per-request `TraceCollector`, passes it via `config={"callbacks": [collector]}`, and includes the trace in the `/chat` response.
 - **Frontend** — Two-panel layout: chat on the left, trace viewer on the right. Each trace step is expandable to show full inputs/outputs. LLM steps get a blue badge, tool steps get green.
 - The `/chat` response shape is: `{ reply, tool_calls, trace }` where `trace` is an array of step objects.
+
+## Graph Visualization
+
+- **`GET /graph`** — Backend endpoint that returns a PNG image of the agent's `StateGraph` using LangGraph's built-in `draw_mermaid_png()` (calls the Mermaid.ink API, no extra installs).
+- **`/agent_graph`** — Frontend page that displays the PNG in a simple layout. Routing is done via `window.location.pathname` check in `main.jsx` (no router library).
+- The chat page header has a "View Graph" link; the graph page has a "Back to chat" link.
