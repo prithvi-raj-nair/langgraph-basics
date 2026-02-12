@@ -30,6 +30,17 @@
   color: #888;
 }
 
+.graph-link {
+  font-size: 0.8rem;
+  color: #6b9fff;
+  text-decoration: none;
+  margin-left: 12px;
+}
+
+.graph-link:hover {
+  text-decoration: underline;
+}
+
 /* Messages */
 .chat-messages {
   flex: 1;

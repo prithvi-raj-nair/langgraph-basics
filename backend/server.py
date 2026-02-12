@@ -7,6 +7,7 @@ from typing import Dict, List, Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel
 
@@ -34,6 +35,17 @@ class ChatResponse(BaseModel):
     reply: str
     tool_calls: Optional[List[Dict]] = None
     trace: Optional[List[Dict]] = None
+
+
+@app.get("/graph")
+async def graph_image():
+    """Return a PNG visualization of the agent's StateGraph.
+
+    Uses LangGraph's built-in draw_mermaid_png() which calls the Mermaid.ink
+    API to render the graph as a PNG image — no extra installs needed.
+    """
+    png_bytes = agent.get_graph().draw_mermaid_png()
+    return Response(content=png_bytes, media_type="image/png")
 
 
 @app.post("/chat", response_model=ChatResponse)

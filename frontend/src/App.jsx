@@ -166,6 +166,7 @@ export default function App() {
         <header className="chat-header">
           <h1>LangGraph Agent</h1>
           <span className="subtitle">Addition tool demo</span>
+          <a href="/agent_graph" className="graph-link">View Graph</a>
         </header>
 
         <div className="chat-messages">
