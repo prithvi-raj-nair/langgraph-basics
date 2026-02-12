@@ -103,11 +103,18 @@ export default function App() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [trace, setTrace] = useState(null);
+  const [threadId, setThreadId] = useState(() => crypto.randomUUID());
   const bottomRef = useRef(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  function startNewChat() {
+    setThreadId(crypto.randomUUID());
+    setMessages([]);
+    setTrace(null);
+  }
 
   async function sendMessage(e) {
     e.preventDefault();
@@ -124,7 +131,7 @@ export default function App() {
       const res = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({ message: text, thread_id: threadId }),
       });
       const data = await res.json();
 
@@ -166,6 +173,7 @@ export default function App() {
         <header className="chat-header">
           <h1>LangGraph Agent</h1>
           <span className="subtitle">Addition tool demo</span>
+          <button className="new-chat-btn" onClick={startNewChat}>New Chat</button>
           <a href="/agent_graph" className="graph-link">View Graph</a>
         </header>
 

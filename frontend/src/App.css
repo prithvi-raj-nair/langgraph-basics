@@ -30,6 +30,21 @@
   color: #888;
 }
 
+.new-chat-btn {
+  font-size: 0.8rem;
+  color: #e0e0e0;
+  background: #333;
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 4px 12px;
+  cursor: pointer;
+  margin-left: 12px;
+}
+
+.new-chat-btn:hover {
+  background: #444;
+}
+
 .graph-link {
   font-size: 0.8rem;
   color: #6b9fff;

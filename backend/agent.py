@@ -32,6 +32,7 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
 from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.checkpoint.memory import InMemorySaver
 
 
 # =============================================================================
@@ -151,4 +152,8 @@ builder.add_conditional_edges("llm_call", should_continue, ["tool_node", END])
 builder.add_edge("tool_node", "llm_call")  # loop back after tool execution
 
 # Step 3: Compile into a runnable agent
-agent = builder.compile()
+# The checkpointer gives the agent "memory" — it saves the conversation state
+# for each thread_id so the agent can recall previous messages when the same
+# thread continues. InMemorySaver stores everything in RAM (resets on restart).
+checkpointer = InMemorySaver()
+agent = builder.compile(checkpointer=checkpointer)

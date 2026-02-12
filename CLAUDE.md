@@ -59,6 +59,15 @@ The app has a built-in execution trace system using LangChain's `BaseCallbackHan
 - **Frontend** — Two-panel layout: chat on the left, trace viewer on the right. Each trace step is expandable to show full inputs/outputs. LLM steps get a blue badge, tool steps get green.
 - The `/chat` response shape is: `{ reply, tool_calls, trace }` where `trace` is an array of step objects.
 
+## Conversation Memory
+
+The agent has multi-turn memory using LangGraph's built-in checkpointer:
+
+- **`backend/agent.py`** — `InMemorySaver` checkpointer is passed to `builder.compile()`. This stores conversation state in RAM (resets on server restart).
+- **`backend/server.py`** — The `/chat` endpoint accepts a `thread_id` field. It's passed via `config["configurable"]["thread_id"]` so the checkpointer saves/loads the right conversation. Response extraction only processes messages from the current turn (everything after the last `HumanMessage`).
+- **Frontend** — Generates a `thread_id` (UUID) via `useState`, sends it with every request. A "New Chat" button resets the thread and clears messages.
+- The `/chat` request shape is: `{ message, thread_id }`.
+
 ## Graph Visualization
 
 - **`GET /graph`** — Backend endpoint that returns a PNG image of the agent's `StateGraph` using LangGraph's built-in `draw_mermaid_png()` (calls the Mermaid.ink API, no extra installs).

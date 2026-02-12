@@ -29,6 +29,7 @@ app.add_middleware(
 
 class ChatRequest(BaseModel):
     message: str
+    thread_id: str
 
 
 class ChatResponse(BaseModel):
@@ -55,14 +56,28 @@ async def chat(req: ChatRequest):
     collector = TraceCollector()
     result = agent.invoke(
         {"messages": [HumanMessage(content=req.message)]},
-        config={"callbacks": [collector]},
+        config={
+            "callbacks": [collector],
+            # The thread_id tells the checkpointer which conversation to
+            # load/save. Each unique thread_id gets its own message history.
+            "configurable": {"thread_id": req.thread_id},
+        },
     )
 
-    # Walk through messages to find tool usage and final reply
+    # With the checkpointer, result["messages"] contains the ENTIRE conversation
+    # history (all previous turns + this turn). We only want to extract tool calls
+    # and the reply from *this* turn, so we find the last HumanMessage (the one
+    # we just sent) and only look at messages after it.
+    all_msgs = result["messages"]
+    last_human_idx = len(all_msgs) - 1
+    while last_human_idx >= 0 and not isinstance(all_msgs[last_human_idx], HumanMessage):
+        last_human_idx -= 1
+    new_msgs = all_msgs[last_human_idx + 1:]
+
     tool_calls_log = []
     final_reply = ""
 
-    for msg in result["messages"]:
+    for msg in new_msgs:
         if isinstance(msg, AIMessage) and msg.tool_calls:
             for tc in msg.tool_calls:
                 tool_calls_log.append({"tool": tc["name"], "args": tc["args"]})
