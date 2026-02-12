@@ -19,3 +19,6 @@ dist/
 
 # Playwright
 .playwright-mcp/
+
+# claude
+.claude/
