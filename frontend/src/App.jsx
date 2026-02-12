@@ -3,10 +3,106 @@ import "./App.css";
 
 const API_URL = "http://localhost:8000/chat";
 
+/** Format a trace step's input/output for display */
+function formatValue(val) {
+  if (val == null) return "(none)";
+  // LLM inputs are now arrays of message objects — render them clearly
+  if (Array.isArray(val)) {
+    return val
+      .map((msg) => {
+        // content can be a string or an array of content blocks (Anthropic format)
+        const content =
+          typeof msg.content === "string"
+            ? msg.content
+            : Array.isArray(msg.content)
+              ? msg.content
+                  .map((b) => (b.text ? b.text : `[${b.type}: ${b.name || ""}]`))
+                  .join(" ")
+              : "(no content)";
+        let line = `[${msg.role}] ${content || "(no content)"}`;
+        if (msg.tool_calls) {
+          for (const tc of msg.tool_calls) {
+            const args = Object.entries(tc.args)
+              .map(([k, v]) => `${k}=${v}`)
+              .join(", ");
+            line += `\n  → tool call: ${tc.name}(${args})`;
+          }
+        }
+        if (msg.tool_call_id) {
+          line += `  (tool_call_id: ${msg.tool_call_id})`;
+        }
+        return line;
+      })
+      .join("\n");
+  }
+  if (typeof val === "object") return JSON.stringify(val, null, 2);
+  return String(val);
+}
+
+function TracePanel({ trace }) {
+  const [expanded, setExpanded] = useState({});
+
+  function toggle(step) {
+    setExpanded((prev) => ({ ...prev, [step]: !prev[step] }));
+  }
+
+  if (!trace) {
+    return (
+      <div className="trace-panel">
+        <div className="trace-header">Execution Trace</div>
+        <div className="trace-empty">Send a message to see the trace.</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="trace-panel">
+      <div className="trace-header">
+        Execution Trace
+        <span className="trace-count">{trace.length} steps</span>
+      </div>
+      <div className="trace-steps">
+        {trace.map((s) => (
+          <div key={s.step} className={`trace-step trace-step-${s.type}`}>
+            <div className="trace-step-header" onClick={() => toggle(s.step)}>
+              <span className="trace-step-num">{s.step}</span>
+              <span className={`trace-badge trace-badge-${s.type}`}>
+                {s.type === "llm" ? "LLM" : "Tool"}
+              </span>
+              <span className="trace-step-name">{s.name}</span>
+              <span className="trace-step-duration">{s.duration_ms}ms</span>
+              <span className="trace-chevron">
+                {expanded[s.step] ? "\u25BC" : "\u25B6"}
+              </span>
+            </div>
+            {expanded[s.step] && (
+              <div className="trace-step-detail">
+                <div className="trace-detail-row">
+                  <span className="trace-detail-label">Input</span>
+                  <pre className="trace-detail-value">
+                    {formatValue(s.input)}
+                  </pre>
+                </div>
+                <div className="trace-detail-row">
+                  <span className="trace-detail-label">Output</span>
+                  <pre className="trace-detail-value">
+                    {formatValue(s.output)}
+                  </pre>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [trace, setTrace] = useState(null);
   const bottomRef = useRef(null);
 
   useEffect(() => {
@@ -22,6 +118,7 @@ export default function App() {
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setLoading(true);
+    setTrace(null);
 
     try {
       const res = await fetch(API_URL, {
@@ -48,6 +145,11 @@ export default function App() {
         ...prev,
         { role: "assistant", content: data.reply },
       ]);
+
+      // Store the execution trace for the trace panel
+      if (data.trace) {
+        setTrace(data.trace);
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -59,52 +161,56 @@ export default function App() {
   }
 
   return (
-    <div className="chat-container">
-      <header className="chat-header">
-        <h1>LangGraph Agent</h1>
-        <span className="subtitle">Addition tool demo</span>
-      </header>
+    <div className="app-layout">
+      <div className="chat-container">
+        <header className="chat-header">
+          <h1>LangGraph Agent</h1>
+          <span className="subtitle">Addition tool demo</span>
+        </header>
 
-      <div className="chat-messages">
-        {messages.length === 0 && (
-          <div className="empty-state">
-            Ask me to add two numbers!<br />
-            e.g. "What is 42 + 58?"
-          </div>
-        )}
-        {messages.map((msg, i) => (
-          <div key={i} className={`msg msg-${msg.role}`}>
-            <div className="msg-label">
-              {msg.role === "user"
-                ? "You"
-                : msg.role === "tool"
-                  ? "Tool"
-                  : "Agent"}
+        <div className="chat-messages">
+          {messages.length === 0 && (
+            <div className="empty-state">
+              Ask me to add two numbers!<br />
+              e.g. "What is 42 + 58?"
             </div>
-            <div className="msg-body">{msg.content}</div>
-          </div>
-        ))}
-        {loading && (
-          <div className="msg msg-assistant">
-            <div className="msg-label">Agent</div>
-            <div className="msg-body typing">Thinking...</div>
-          </div>
-        )}
-        <div ref={bottomRef} />
+          )}
+          {messages.map((msg, i) => (
+            <div key={i} className={`msg msg-${msg.role}`}>
+              <div className="msg-label">
+                {msg.role === "user"
+                  ? "You"
+                  : msg.role === "tool"
+                    ? "Tool"
+                    : "Agent"}
+              </div>
+              <div className="msg-body">{msg.content}</div>
+            </div>
+          ))}
+          {loading && (
+            <div className="msg msg-assistant">
+              <div className="msg-label">Agent</div>
+              <div className="msg-body typing">Thinking...</div>
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        <form className="chat-input" onSubmit={sendMessage}>
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Type a message..."
+            disabled={loading}
+          />
+          <button type="submit" disabled={loading || !input.trim()}>
+            Send
+          </button>
+        </form>
       </div>
 
-      <form className="chat-input" onSubmit={sendMessage}>
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Type a message..."
-          disabled={loading}
-        />
-        <button type="submit" disabled={loading || !input.trim()}>
-          Send
-        </button>
-      </form>
+      <TracePanel trace={trace} />
     </div>
   );
 }

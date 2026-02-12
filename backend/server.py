@@ -14,6 +14,7 @@ from pydantic import BaseModel
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from agent import agent  # noqa: E402  (must import after env is loaded)
+from tracer import TraceCollector  # noqa: E402
 
 app = FastAPI()
 
@@ -32,11 +33,18 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     tool_calls: Optional[List[Dict]] = None
+    trace: Optional[List[Dict]] = None
 
 
 @app.post("/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest):
-    result = agent.invoke({"messages": [HumanMessage(content=req.message)]})
+    # Create a fresh trace collector for this request — it records every
+    # callback event (LLM calls, tool invocations) as a structured step.
+    collector = TraceCollector()
+    result = agent.invoke(
+        {"messages": [HumanMessage(content=req.message)]},
+        config={"callbacks": [collector]},
+    )
 
     # Walk through messages to find tool usage and final reply
     tool_calls_log = []
@@ -54,4 +62,5 @@ async def chat(req: ChatRequest):
     return ChatResponse(
         reply=final_reply,
         tool_calls=tool_calls_log if tool_calls_log else None,
+        trace=collector.get_trace() or None,
     )

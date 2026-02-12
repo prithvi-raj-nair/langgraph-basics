@@ -16,11 +16,15 @@ This is a LangGraph basics project — a learning/experimentation repo for build
 ├── backend/
 │   ├── requirements.txt  ← Python dependencies
 │   ├── agent.py          ← LangGraph StateGraph agent with tools
-│   └── server.py         ← FastAPI /chat endpoint
-└── frontend/
-    ├── package.json
-    ├── vite.config.js
-    └── src/              ← React chat UI
+│   ├── server.py         ← FastAPI /chat endpoint (returns trace data)
+│   └── tracer.py         ← TraceCollector callback handler for observability
+├── frontend/
+│   ├── package.json
+│   ├── vite.config.js
+│   └── src/              ← React chat UI with trace panel
+└── docs/
+    ├── observability.md  ← How LangChain callbacks work
+    └── obs-plan.md       ← Implementation plan for observability feature
 ```
 
 ## How to Run
@@ -43,3 +47,12 @@ npm run dev
   - For backend changes: hit the API directly (e.g. `curl` the `/chat` endpoint) to verify.
   - Always check server logs for errors after starting.
 - **Python 3.9 constraints**: Do not use `list[dict] | None` syntax. Use `Optional[List[Dict]]` from `typing`. Use `pip3` (not `pip`) and `python3 -m uvicorn` (not `uvicorn` directly).
+
+## Observability / Tracing
+
+The app has a built-in execution trace system using LangChain's `BaseCallbackHandler`:
+
+- **`backend/tracer.py`** — `TraceCollector` class that implements `on_chat_model_start`, `on_llm_end`, `on_tool_start`, `on_tool_end` to record each step with inputs, outputs, and duration.
+- **`backend/server.py`** — Creates a per-request `TraceCollector`, passes it via `config={"callbacks": [collector]}`, and includes the trace in the `/chat` response.
+- **Frontend** — Two-panel layout: chat on the left, trace viewer on the right. Each trace step is expandable to show full inputs/outputs. LLM steps get a blue badge, tool steps get green.
+- The `/chat` response shape is: `{ reply, tool_calls, trace }` where `trace` is an array of step objects.
